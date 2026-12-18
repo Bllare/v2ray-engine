@@ -16,7 +16,7 @@ from v2ray_engine.worker import proxy_session
 
 HOST = "127.0.0.1"
 USER_ID = "a18f1049-27c9-4185-9aef-18156637a534"
-PROTOCOLS = ["vless", "vmess", "trojan", "ss", "socks", "socks5", "http"]
+PROTOCOLS = ["vless", "vmess", "trojan", "ss", "socks", "socks5", "http", "https"]
 
 
 def encode(value):
@@ -53,8 +53,8 @@ def peer(scheme, port):
             "protocol": "socks",
             "settings": {"auth": "password", "accounts": [{"user": "test", "pass": "p@ss"}]},
         }
-    if scheme == "http":
-        return f"http://test:p%40ss@{endpoint}", {
+    if scheme in ("http", "https"):
+        return f"{scheme}://test:p%40ss@{endpoint}", {
             "protocol": "http",
             "settings": {"accounts": [{"user": "test", "pass": "p@ss"}]},
         }
@@ -95,7 +95,7 @@ def test_round_trip(scheme, tmp_path, local, monkeypatch):
         port = sock.getsockname()[1]
     link, inbound = peer(scheme, port)
     inbound.update(listen=HOST, port=port)
-    if scheme == "trojan":
+    if scheme in ("trojan", "https"):
         configure_tls(binary, inbound, monkeypatch)
 
     # The only outbound is the loopback responder. No DNS or Internet access is needed.

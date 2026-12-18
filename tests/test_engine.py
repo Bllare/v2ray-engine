@@ -30,6 +30,7 @@ LINKS = [
     ("ss://" + encode("aes-128-gcm:pass@word@127.0.0.1:8388"), "shadowsocks"),
     ("socks5://name:secret@127.0.0.1:1080", "socks"),
     ("http://127.0.0.1:3128", "http"),
+    ("https://user:p%40ss@127.0.0.1:8443", "http"),
 ]
 
 
@@ -152,3 +153,11 @@ def test_http_endpoint():
     server = engine.build_xray_config(cfg, 10808)["outbounds"][0]["settings"]["servers"][0]
     assert server == {"address": "::1", "port": 80}
     assert cfg["remark"] == "Local proxy"
+
+
+def test_https_endpoint_uses_verified_tls():
+    cfg = engine.parse_link("https://proxy.example")
+    assert cfg["port"] == 443
+    stream = engine.build_xray_config(cfg, 10808)["outbounds"][0]["streamSettings"]
+    assert stream["security"] == "tls"
+    assert stream["tlsSettings"] == {"serverName": "proxy.example", "alpn": ["http/1.1"]}

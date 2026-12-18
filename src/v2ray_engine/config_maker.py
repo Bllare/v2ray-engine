@@ -23,6 +23,7 @@ def parse_link(link: str) -> dict[str, Any]:
         "socks": parse_socks,
         "socks5": parse_socks,
         "http": parse_http,
+        "https": parse_http,
     }.get(scheme.lower())
     if not sep or not parser:
         raise ValueError("Unsupported proxy scheme")
@@ -180,10 +181,16 @@ def parse_http(link: str) -> dict[str, Any]:
     password = unquote(url.password or "")
     if url.username is not None and (not username or url.password is None or ":" in username):
         raise ValueError("Expected user:password for HTTP proxy authentication")
+    tls = url.scheme == "https"
+    default_port = 443 if tls else 80
     return {
         "protocol": "http",
+        "security": "tls" if tls else "none",
+        "sni": url.hostname if tls else "",
+        # Match the HTTP/1.1 CONNECT wire format used by Xray's HTTP inbound.
+        "alpn": "http/1.1" if tls else "",
         "address": url.hostname,
-        "port": 80 if url.port is None else url.port,
+        "port": default_port if url.port is None else url.port,
         "username": username,
         "password": password,
         "remark": unquote(url.fragment),

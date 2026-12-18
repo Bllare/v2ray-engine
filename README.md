@@ -17,6 +17,7 @@ Use one proxy link per line in a batch file, or pass a single link to `parse_lin
 | Shadowsocks | `ss://` | SIP002 user info or legacy Base64 links, without plugins |
 | SOCKS5 | `socks://`, `socks5://` | With or without username and password |
 | HTTP CONNECT | `http://` | TCP proxy endpoint, optional `user:password@`, default port 80 |
+| HTTPS proxy | `https://` | HTTP CONNECT over TLS with server certificate verification, default port 443 |
 
 Each link describes the **upstream** server. The local endpoint opened by `open_proxy` always speaks SOCKS5 on `127.0.0.1`. The installed Xray-core version must support the selected transport and encryption settings.
 
