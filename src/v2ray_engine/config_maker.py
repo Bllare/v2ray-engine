@@ -3,7 +3,7 @@ from __future__ import annotations
 import base64
 import json
 from typing import Any
-from urllib.parse import parse_qs, unquote, urlparse
+from urllib.parse import parse_qs, unquote, urlparse, urlsplit
 
 
 def safe_b64decode(s: str) -> bytes:
@@ -22,6 +22,7 @@ def parse_link(link: str) -> dict[str, Any]:
         "trojan": parse_trojan,
         "socks": parse_socks,
         "socks5": parse_socks,
+        "http": parse_http,
     }.get(scheme.lower())
     if not sep or not parser:
         raise ValueError("Unsupported proxy scheme")
@@ -170,6 +171,25 @@ def parse_socks(link: str) -> dict[str, Any]:
     )
 
 
+def parse_http(link: str) -> dict[str, Any]:
+    """Parse an HTTP CONNECT proxy endpoint, excluding web pages and subscriptions."""
+    url = urlsplit(link)
+    if url.path not in ("", "/") or url.query:
+        raise ValueError("Expected a proxy endpoint without a path or query")
+    username = unquote(url.username or "")
+    password = unquote(url.password or "")
+    if url.username is not None and (not username or url.password is None or ":" in username):
+        raise ValueError("Expected user:password for HTTP proxy authentication")
+    return {
+        "protocol": "http",
+        "address": url.hostname,
+        "port": 80 if url.port is None else url.port,
+        "username": username,
+        "password": password,
+        "remark": unquote(url.fragment),
+    }
+
+
 def build_xray_config(cfg: dict[str, Any], socks_port: int) -> dict[str, Any]:
     """
     Build an Xray-compatible config dict.
@@ -281,6 +301,12 @@ def build_xray_config(cfg: dict[str, Any], socks_port: int) -> dict[str, Any]:
         ]
 
         outbound.pop("streamSettings", None)
+
+    elif protocol == "http":
+        server = {"address": cfg["address"], "port": cfg["port"]}
+        if cfg.get("username"):
+            server["users"] = [{"user": cfg["username"], "pass": cfg["password"]}]
+        outbound["settings"]["servers"] = [server]
 
     elif protocol == "socks":
         address = cfg.get("address") or cfg.get("server") or ""

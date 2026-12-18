@@ -29,6 +29,7 @@ LINKS = [
     ("ss://" + encode("aes-128-gcm:password") + "@127.0.0.1:8388", "shadowsocks"),
     ("ss://" + encode("aes-128-gcm:pass@word@127.0.0.1:8388"), "shadowsocks"),
     ("socks5://name:secret@127.0.0.1:1080", "socks"),
+    ("http://127.0.0.1:3128", "http"),
 ]
 
 
@@ -79,6 +80,10 @@ def test_skip_without_geoip(tmp_path):
     "link",
     [
         "invalid",
+        "http://127.0.0.1:0",
+        "http://:secret@localhost",
+        "http://example.org/subscription",
+        "http://example.org/?token=test",
         "vmess://!!",
         "vmess://W10=",
         "ss://oops",
@@ -140,3 +145,10 @@ def test_cli_rejects_overwriting_input(tmp_path):
         main(["-i", str(path), "-o", str(path)])
     assert exc.value.code == 2
     assert path.read_text() == VMESS
+
+
+def test_http_endpoint():
+    cfg = engine.parse_link("http://[::1]/#Local%20proxy")
+    server = engine.build_xray_config(cfg, 10808)["outbounds"][0]["settings"]["servers"][0]
+    assert server == {"address": "::1", "port": 80}
+    assert cfg["remark"] == "Local proxy"

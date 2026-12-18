@@ -16,7 +16,7 @@ from v2ray_engine.worker import proxy_session
 
 HOST = "127.0.0.1"
 USER_ID = "a18f1049-27c9-4185-9aef-18156637a534"
-PROTOCOLS = ["vless", "vmess", "trojan", "ss", "socks", "socks5"]
+PROTOCOLS = ["vless", "vmess", "trojan", "ss", "socks", "socks5", "http"]
 
 
 def encode(value):
@@ -52,6 +52,11 @@ def peer(scheme, port):
         return f"{scheme}://test:p%40ss@{endpoint}", {
             "protocol": "socks",
             "settings": {"auth": "password", "accounts": [{"user": "test", "pass": "p@ss"}]},
+        }
+    if scheme == "http":
+        return f"http://test:p%40ss@{endpoint}", {
+            "protocol": "http",
+            "settings": {"accounts": [{"user": "test", "pass": "p@ss"}]},
         }
     raise AssertionError(f"Unknown test scheme: {scheme}")
 

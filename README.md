@@ -16,8 +16,11 @@ Use one proxy link per line in a batch file, or pass a single link to `parse_lin
 | Trojan | `trojan://` | Password and server address over TLS, with optional SNI |
 | Shadowsocks | `ss://` | SIP002 user info or legacy Base64 links, without plugins |
 | SOCKS5 | `socks://`, `socks5://` | With or without username and password |
+| HTTP CONNECT | `http://` | TCP proxy endpoint, optional `user:password@`, default port 80 |
 
 Each link describes the **upstream** server. The local endpoint opened by `open_proxy` always speaks SOCKS5 on `127.0.0.1`. The installed Xray-core version must support the selected transport and encryption settings.
+
+For HTTP proxies, use an endpoint such as `http://127.0.0.1:3128`. Paths other than `/` and query strings are rejected. Plain HTTP sends proxy credentials without TLS.
 
 ## Install
 
