@@ -3,7 +3,21 @@
 [![CI](https://github.com/Bllare/v2ray-engine/actions/workflows/ci.yml/badge.svg)](https://github.com/Bllare/v2ray-engine/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/Bllare/v2ray-engine/blob/main/LICENSE)
 
-A standalone Python 3.10+ library and command-line tool for parsing proxy links, generating Xray configurations and running temporary SOCKS5 sessions. Supported share links include VLESS, VMess, Trojan, Shadowsocks and SOCKS5.
+A standalone Python 3.10+ library and command-line tool for parsing proxy links, generating Xray configurations and running temporary SOCKS5 sessions.
+
+## Supported protocols
+
+Use one proxy link per line in a batch file, or pass a single link to `parse_link` or `open_proxy`.
+
+| Protocol | Link prefix | Supported formats and options |
+| --- | --- | --- |
+| VLESS | `vless://` | UUID and server address, including TLS and REALITY settings |
+| VMess | `vmess://` | Base64-encoded JSON, including the `ps` display name |
+| Trojan | `trojan://` | Password and server address over TLS, with optional SNI |
+| Shadowsocks | `ss://` | SIP002 user info or legacy Base64 links, without plugins |
+| SOCKS5 | `socks://`, `socks5://` | With or without username and password |
+
+Each link describes the **upstream** server. The local endpoint opened by `open_proxy` always speaks SOCKS5 on `127.0.0.1`. The installed Xray-core version must support the selected transport and encryption settings.
 
 ## Install
 
