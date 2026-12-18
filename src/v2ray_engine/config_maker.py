@@ -15,18 +15,7 @@ def safe_b64decode(s: str) -> bytes:
 def parse_link(link: str) -> dict[str, Any]:
     """Parse a share URI without starting Xray or touching the network."""
     scheme, sep, payload = link.strip().partition("://")
-    parser = {
-        "vless": parse_vless,
-        "vmess": parse_vmess,
-        "ss": parse_shadowsocks_uri,
-        "trojan": parse_trojan,
-        "socks": parse_socks,
-        "socks5": parse_socks,
-        "http": parse_http,
-        "https": parse_http,
-        "hy2": parse_hysteria2,
-        "hysteria2": parse_hysteria2,
-    }.get(scheme.lower())
+    parser = _PARSERS.get(scheme.lower())
     if not sep or not parser:
         raise ValueError("Unsupported proxy scheme")
     data = parser(f"{scheme.lower()}://{payload}")
@@ -221,6 +210,21 @@ def parse_hysteria2(link: str) -> dict[str, Any]:
         "auth": auth,
         "remark": unquote(url.fragment),
     }
+
+
+_PARSERS = {
+    "vless": parse_vless,
+    "vmess": parse_vmess,
+    "ss": parse_shadowsocks_uri,
+    "trojan": parse_trojan,
+    "socks": parse_socks,
+    "socks5": parse_socks,
+    "http": parse_http,
+    "https": parse_http,
+    "hy2": parse_hysteria2,
+    "hysteria2": parse_hysteria2,
+}
+SUPPORTED_SCHEMES = tuple(_PARSERS)
 
 
 def build_xray_config(cfg: dict[str, Any], socks_port: int) -> dict[str, Any]:

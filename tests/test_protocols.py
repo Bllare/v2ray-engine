@@ -3,31 +3,21 @@
 import base64
 import hashlib
 import json
+import re
 import socket
 import ssl
 import subprocess
 import time
+from pathlib import Path
 from urllib.parse import urlsplit
 
 import pytest
 
-from v2ray_engine import build_xray_config, open_proxy, resolve_xray
+from v2ray_engine import SUPPORTED_SCHEMES, build_xray_config, open_proxy, resolve_xray
 from v2ray_engine.worker import proxy_session
 
 HOST = "127.0.0.1"
 USER_ID = "a18f1049-27c9-4185-9aef-18156637a534"
-PROTOCOLS = [
-    "vless",
-    "vmess",
-    "trojan",
-    "ss",
-    "socks",
-    "socks5",
-    "http",
-    "https",
-    "hysteria2",
-    "hy2",
-]
 
 
 def encode(value):
@@ -104,7 +94,18 @@ def configure_tls(binary, inbound, monkeypatch):
     monkeypatch.setattr("v2ray_engine.worker.build_xray_config", pin_test_certificate)
 
 
-@pytest.mark.parametrize("scheme", PROTOCOLS)
+def test_documented_schemes_match_parser():
+    readme = Path(__file__).resolve().parents[1] / "README.md"
+    section = (
+        readme.read_text(encoding="utf-8")
+        .split("## Supported protocols", 1)[1]
+        .split("\n## ", 1)[0]
+    )
+    table = "\n".join(line for line in section.splitlines() if line.startswith("|"))
+    assert set(re.findall(r"`([a-z0-9+.-]+)://`", table)) == set(SUPPORTED_SCHEMES)
+
+
+@pytest.mark.parametrize("scheme", SUPPORTED_SCHEMES)
 def test_round_trip(scheme, tmp_path, local, monkeypatch):
     try:
         binary = resolve_xray()
