@@ -18,10 +18,13 @@ Use one proxy link per line in a batch file, or pass a single link to `parse_lin
 | SOCKS5 | `socks://`, `socks5://` | With or without username and password |
 | HTTP CONNECT | `http://` | TCP proxy endpoint, optional `user:password@`, default port 80 |
 | HTTPS proxy | `https://` | HTTP CONNECT over TLS with server certificate verification, default port 443 |
+| Hysteria 2 | `hysteria2://`, `hy2://` | Authenticated QUIC with TLS, optional SNI, single port (default 443) |
 
 Each link describes the **upstream** server. The local endpoint opened by `open_proxy` always speaks SOCKS5 on `127.0.0.1`. The installed Xray-core version must support the selected transport and encryption settings.
 
 For HTTP proxies, use an endpoint such as `http://127.0.0.1:3128`. Paths other than `/` and query strings are rejected. Plain HTTP sends proxy credentials without TLS.
+
+Hysteria 2 requires an Xray build with Hysteria support and UDP connectivity to the server. Use `hy2://password@server.example:443/?sni=server.example` or the equivalent `hysteria2://` prefix. The parser accepts `sni` and `insecure=0`. It rejects port hopping, obfuscation, disabled certificate verification and other unsupported options.
 
 ## Install
 

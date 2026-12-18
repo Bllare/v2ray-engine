@@ -31,6 +31,8 @@ LINKS = [
     ("socks5://name:secret@127.0.0.1:1080", "socks"),
     ("http://127.0.0.1:3128", "http"),
     ("https://user:p%40ss@127.0.0.1:8443", "http"),
+    ("hysteria2://example@127.0.0.1:4443/?sni=localhost", "hysteria"),
+    ("hy2://user:pass@127.0.0.1", "hysteria"),
 ]
 
 
@@ -81,6 +83,11 @@ def test_skip_without_geoip(tmp_path):
     "link",
     [
         "invalid",
+        "hy2://localhost",
+        "hy2://test@localhost:0",
+        "hy2://test@localhost:4000-5000",
+        "hy2://test@localhost?obfs=salamander",
+        "hysteria2://test@localhost?insecure=1",
         "http://127.0.0.1:0",
         "http://:secret@localhost",
         "http://example.org/subscription",
@@ -161,3 +168,13 @@ def test_https_endpoint_uses_verified_tls():
     stream = engine.build_xray_config(cfg, 10808)["outbounds"][0]["streamSettings"]
     assert stream["security"] == "tls"
     assert stream["tlsSettings"] == {"serverName": "proxy.example", "alpn": ["http/1.1"]}
+
+
+def test_hysteria2_credentials_and_transport():
+    cfg = engine.parse_link("hy2://user:p%40ss@proxy.example/?sni=example.org&insecure=0")
+    outbound = engine.build_xray_config(cfg, 10808)["outbounds"][0]
+    assert outbound["settings"] == {"version": 2, "address": "proxy.example", "port": 443}
+    stream = outbound["streamSettings"]
+    assert stream["network"] == "hysteria"
+    assert stream["hysteriaSettings"] == {"version": 2, "auth": "user:p@ss"}
+    assert stream["tlsSettings"] == {"serverName": "example.org", "alpn": ["h3"]}

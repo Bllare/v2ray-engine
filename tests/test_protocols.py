@@ -16,7 +16,18 @@ from v2ray_engine.worker import proxy_session
 
 HOST = "127.0.0.1"
 USER_ID = "a18f1049-27c9-4185-9aef-18156637a534"
-PROTOCOLS = ["vless", "vmess", "trojan", "ss", "socks", "socks5", "http", "https"]
+PROTOCOLS = [
+    "vless",
+    "vmess",
+    "trojan",
+    "ss",
+    "socks",
+    "socks5",
+    "http",
+    "https",
+    "hysteria2",
+    "hy2",
+]
 
 
 def encode(value):
@@ -58,6 +69,11 @@ def peer(scheme, port):
             "protocol": "http",
             "settings": {"accounts": [{"user": "test", "pass": "p@ss"}]},
         }
+    if scheme in ("hysteria2", "hy2"):
+        return f"{scheme}://p%40ss@{endpoint}/?sni=localhost", {
+            "protocol": "hysteria",
+            "settings": {"version": 2, "users": [{"auth": "p@ss"}]},
+        }
     raise AssertionError(f"Unknown test scheme: {scheme}")
 
 
@@ -70,6 +86,11 @@ def configure_tls(binary, inbound, monkeypatch):
         "security": "tls",
         "tlsSettings": {"certificates": [cert]},
     }
+    if inbound["protocol"] == "hysteria":
+        stream = inbound["streamSettings"]
+        stream["network"] = "hysteria"
+        stream["hysteriaSettings"] = {"version": 2}
+        stream["tlsSettings"]["alpn"] = ["h3"]
     der = ssl.PEM_cert_to_DER_cert("\n".join(cert["certificate"]))
     fingerprint = hashlib.sha256(der).hexdigest()
 
@@ -90,12 +111,13 @@ def test_round_trip(scheme, tmp_path, local, monkeypatch):
     except FileNotFoundError:
         pytest.skip("Set XRAY_PATH to run protocol round trips")
 
-    with socket.socket() as sock:
+    quic = scheme in ("hysteria2", "hy2")
+    with socket.socket(type=socket.SOCK_DGRAM if quic else socket.SOCK_STREAM) as sock:
         sock.bind((HOST, 0))
         port = sock.getsockname()[1]
     link, inbound = peer(scheme, port)
     inbound.update(listen=HOST, port=port)
-    if scheme in ("trojan", "https"):
+    if quic or scheme in ("trojan", "https"):
         configure_tls(binary, inbound, monkeypatch)
 
     # The only outbound is the loopback responder. No DNS or Internet access is needed.
@@ -115,6 +137,15 @@ def test_round_trip(scheme, tmp_path, local, monkeypatch):
             deadline = time.monotonic() + 8
             while time.monotonic() < deadline:
                 assert process.poll() is None, "Xray server exited during startup"
+                if quic:
+                    # UDP has no connect handshake. Wait until the server owns the port.
+                    try:
+                        with socket.socket(type=socket.SOCK_DGRAM) as probe:
+                            probe.bind((HOST, port))
+                    except OSError:
+                        break
+                    time.sleep(0.05)
+                    continue
                 try:
                     with socket.create_connection((HOST, port), timeout=0.1):
                         break

@@ -24,6 +24,8 @@ def parse_link(link: str) -> dict[str, Any]:
         "socks5": parse_socks,
         "http": parse_http,
         "https": parse_http,
+        "hy2": parse_hysteria2,
+        "hysteria2": parse_hysteria2,
     }.get(scheme.lower())
     if not sep or not parser:
         raise ValueError("Unsupported proxy scheme")
@@ -197,6 +199,30 @@ def parse_http(link: str) -> dict[str, Any]:
     }
 
 
+def parse_hysteria2(link: str) -> dict[str, Any]:
+    """Parse a single-port Hysteria 2 endpoint with verified QUIC transport."""
+    url = urlsplit(link)
+    auth = unquote(url.netloc.rpartition("@")[0])
+    if not auth or url.path not in ("", "/"):
+        raise ValueError("Expected Hysteria 2 credentials and a server endpoint")
+    options = parse_qs(url.query, keep_blank_values=True, strict_parsing=True) if url.query else {}
+    if options.keys() - {"sni", "insecure"} or len(options.get("sni", [])) > 1:
+        raise ValueError("Unsupported Hysteria 2 option or repeated server name")
+    if options.get("insecure", ["0"]) != ["0"]:
+        raise ValueError("Hysteria 2 requires certificate verification")
+    return {
+        "protocol": "hysteria",
+        "type": "hysteria",
+        "security": "tls",
+        "sni": options.get("sni", [""])[0] or url.hostname,
+        "alpn": "h3",
+        "address": url.hostname,
+        "port": 443 if url.port is None else url.port,
+        "auth": auth,
+        "remark": unquote(url.fragment),
+    }
+
+
 def build_xray_config(cfg: dict[str, Any], socks_port: int) -> dict[str, Any]:
     """
     Build an Xray-compatible config dict.
@@ -308,6 +334,10 @@ def build_xray_config(cfg: dict[str, Any], socks_port: int) -> dict[str, Any]:
         ]
 
         outbound.pop("streamSettings", None)
+
+    elif protocol == "hysteria":
+        outbound["settings"] = {"version": 2, "address": cfg["address"], "port": cfg["port"]}
+        stream_settings["hysteriaSettings"] = {"version": 2, "auth": cfg["auth"]}
 
     elif protocol == "http":
         server = {"address": cfg["address"], "port": cfg["port"]}
