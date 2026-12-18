@@ -82,7 +82,17 @@ jobs:
           $zip = Join-Path $env:RUNNER_TEMP $archive
           $dest = Join-Path $env:RUNNER_TEMP "xray-core"
           $url = "https://github.com/XTLS/Xray-core/releases/download/v26.6.1/$archive"
-          Invoke-WebRequest -Uri $url -OutFile $zip -MaximumRetryCount 3
+          # Retry connection failures as well as HTTP errors on hosted runners.
+          for ($attempt = 1; $attempt -le 4; $attempt++) {
+            try {
+              Invoke-WebRequest -Uri $url -OutFile $zip -TimeoutSec 90 -ErrorAction Stop
+              break
+            } catch {
+              if ($attempt -eq 4) { throw }
+              Write-Warning "Xray download failed on attempt $attempt. Retrying."
+              Start-Sleep -Seconds ([math]::Pow(2, $attempt))
+            }
+          }
           if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $digest) {
             throw "Xray archive checksum mismatch"
           }
