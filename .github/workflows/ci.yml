@@ -1,0 +1,95 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Lint and package
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - run: python -m pip install ".[dev]"
+      - run: ruff check .
+      - run: ruff format --check .
+      - run: python -m build
+      - run: python -m twine check --strict dist/*
+      - name: Smoke-test the wheel built from the source distribution
+        run: |
+          python -m venv "$RUNNER_TEMP/smoke"
+          source "$RUNNER_TEMP/smoke/bin/activate"
+          python -m pip install dist/*.whl
+          python -m pip check
+          python -I -m v2ray_engine --help
+          v2ray-engine --help
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: python-distributions
+          path: |
+            dist/*.tar.gz
+            dist/*.whl
+          if-no-files-found: error
+          retention-days: 7
+
+  tests:
+    name: ${{ matrix.os }} / Python ${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.10", "3.14"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - run: python -m pip install ".[test]"
+      - name: Install Xray-core 26.6.1 for loopback tests
+        shell: pwsh
+        run: |
+          if ($IsWindows) {
+            $archive = "Xray-windows-64.zip"
+            $digest = "0a1ee8c8a45e11e865c725db195429c79b52ee960407065089c5be586f343248"
+            $binary = "xray.exe"
+          } else {
+            $archive = "Xray-linux-64.zip"
+            $digest = "136e822e99e616692550723e8b607cd8858c62a390aea5704938bc27930904ba"
+            $binary = "xray"
+          }
+          $zip = Join-Path $env:RUNNER_TEMP $archive
+          $dest = Join-Path $env:RUNNER_TEMP "xray-core"
+          $url = "https://github.com/XTLS/Xray-core/releases/download/v26.6.1/$archive"
+          Invoke-WebRequest -Uri $url -OutFile $zip -MaximumRetryCount 3
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $digest) {
+            throw "Xray archive checksum mismatch"
+          }
+          Expand-Archive -LiteralPath $zip -DestinationPath $dest
+          $exe = Join-Path $dest $binary
+          if (!$IsWindows) { chmod +x $exe }
+          & $exe version
+          "XRAY_PATH=$exe" >> $env:GITHUB_ENV
+      - run: python -m pytest -q
+      - run: python -m pip check

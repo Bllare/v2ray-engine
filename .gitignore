@@ -1,0 +1,45 @@
+# Python, packages and virtual environments
+__pycache__/
+*.py[cod]
+*.egg-info/
+*.egg
+*.whl
+build/
+dist/
+.venv*/
+venv/
+env/
+.tox/
+.nox/
+
+# Development tools
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage*
+htmlcov/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.swp
+
+# Local binaries, databases, credentials and proxy lists
+.env
+.env.*
+!.env.example
+*.log
+*.tmp
+*.temp
+*.exe
+*.mmdb
+*.pem
+*.key
+core/
+temp/
+out/
+/xray
+/links.txt
+/configs.txt
+/config.json
+graphify-out/
