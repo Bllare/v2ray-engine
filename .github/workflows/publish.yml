@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: "Dry run only. Enter the expected tag, for example v0.1.0"
+        description: "Enter the expected tag, for example v0.1.0"
         required: true
         type: string
 
@@ -15,18 +15,12 @@ permissions:
 
 jobs:
   verify:
-    if: github.event_name == 'workflow_dispatch' || !github.event.release.prerelease
     uses: ./.github/workflows/ci.yml
     with:
       release_tag: ${{ github.event.release.tag_name || inputs.release_tag }}
 
   publish:
     needs: verify
-    if: >-
-      github.event_name == 'release' &&
-      github.repository == 'Bllare/v2ray-engine' &&
-      startsWith(github.ref, 'refs/tags/v') &&
-      !github.event.release.prerelease
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment:
